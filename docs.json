@@ -67,7 +67,8 @@
             "pages": [
               "api/registry",
               "api/containers",
-              "api/permissions"
+              "api/permissions",
+              "api/isolated-runtime"
             ]
           },
           {
@@ -97,7 +98,9 @@
               "guides/persisting-data",
               "guides/plugin-communication",
               "guides/workspace-bundles",
-              "guides/publishing"
+              "guides/publishing",
+              "guides/plugin-api-migration",
+              "guides/curated-workspaces"
             ]
           },
           {
@@ -122,6 +125,19 @@
               "plugins/layout-engine",
               "plugins/clock",
               "plugins/sticky-note"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Project Direction",
+        "groups": [
+          {
+            "group": "Platform",
+            "pages": [
+              "roadmap/core-platform-rfc",
+              "roadmap/implementation-plan",
+              "roadmap/browser-runtime-review"
             ]
           }
         ]

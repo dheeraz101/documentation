@@ -1,0 +1,73 @@
+---
+title: Core and Plugin Platform RFC
+description: Incremental direction for a flexible, safer, and maintainable Blank Board platform.
+---
+
+# Core and Plugin Platform RFC
+
+## Purpose
+
+Blank Board should remain a small, remixable canvas where plugins can transform the experience. The core should provide dependable lifecycle, compatibility, persistence, recovery, and capability boundaries; it should not become a monolithic application. The goal is to reduce risk and make behavior predictable, not to promise a bug-free or perfectly secure system.
+
+## Current behavior and limits
+
+- Plugins are fetched and dynamically imported as JavaScript modules in the board page's JavaScript realm.
+- Per-plugin containers, API wrappers, and cleanup improve organization and lifecycle management, but **do not isolate plugin code from the page or protect user data from a malicious plugin**.
+- Permission metadata and trust labels are useful disclosure today, but are not a general security boundary. Code running in the same realm can bypass conventions and call browser APIs directly.
+- Community code can change at its hosting URL. Cached code and a later remote fetch are not signed or cryptographically pinned to an approved release.
+- Workspace bundles can include plugin definitions and plugin storage. Import must be treated as input from an untrusted source.
+
+## Threat model
+
+Protect user workspace data, plugin storage, board integrity, and the availability of the core. Consider malicious or compromised plugin publishers, account/repository takeover, mutable remote artifacts, malformed or oversized workspace files, cross-plugin interference, accidental resource exhaustion, and failed upgrades. Users need clear disclosure and recovery; developers need a powerful documented API with explicit compatibility rules.
+
+## Target plugin contract
+
+Adopt a versioned manifest with a stable plugin ID, publisher, plugin/API compatibility range, immutable artifact version, integrity digest, requested capabilities, and entry point. Capabilities should be understandable, least-privilege, revocable, and enforced by the runtime—not merely displayed as badges.
+
+The v6 prototype executes plugins in a sandboxed opaque-origin iframe and exposes a narrow, validated message API. The bridge mediates plugin storage, network requests, plugin UI, clipboard, allowlisted events, and inter-plugin messages. Same-page v4/v5 modules remain available as an explicitly legacy/trusted mode with page-level access. Production review, first-party migration, and signed publisher metadata remain open work.
+
+## Phased delivery
+
+### 0. Make promises accurate
+
+Maintain an inventory of runtime behavior, API contracts, security claims, and known limitations. Mark the existing same-realm model clearly in user-facing installation and developer documentation.
+
+### 1. Validate state and improve recovery
+
+Validate registry and imported workspace shapes, enforce reasonable entry limits, reject duplicate IDs and unsafe URLs, stage imports before mutation, retain a restorable backup, and report actionable errors. Preserve existing bundle compatibility where safe.
+
+### 2. Make distribution reviewable
+
+Use immutable, versioned artifacts; verify digests/signatures; display publisher, version, and permission changes; stage updates; support pinning and rollback to last-known-good code. Do not silently execute a changed artifact as though it were the previously approved one.
+
+### 3. Enforce plugin capabilities
+
+Introduce the isolated runtime and capability bridge behind a compatibility boundary. Migrate official plugins first, provide a developer-mode escape hatch with explicit trust warnings, then establish a deprecation window for legacy same-realm plugins.
+
+### 4. Improve the extension ecosystem
+
+Publish a typed SDK, starter templates, local development tools, diagnostics, compatibility matrix, migration guides, and a submission/review process. Improve discovery with categories, search, screenshots, publisher history, compatibility, and transparent maintenance signals.
+
+### 5. Sustain quality
+
+Define release/security disclosure practices, API deprecation policy, migration ownership, and ongoing checks for manifest validity, artifact integrity, lifecycle cleanup, accessibility, and documentation drift.
+
+## User and developer experience
+
+Users should be able to explore, remix, theme, share, and recover workspaces without hiding the consequences of installing code. Before installation or update, show source/publisher, version, requested capabilities, and whether the plugin runs with trusted page access or isolated capabilities. Provide clear disable, uninstall, export, rollback, and safe-start flows.
+
+Developers should have stable contracts, typed APIs, useful examples, a local test harness, clear error diagnostics, and enough extension points to build unusual experiences without needing undocumented core internals.
+
+## Success criteria
+
+- Security documentation accurately distinguishes lifecycle cleanup from execution isolation.
+- Registry and workspace inputs are validated before active state is changed.
+- Every capability used by an isolated plugin is granted and enforced through the bridge.
+- Install/update UX identifies publisher, artifact version, integrity status, and capability changes.
+- Failed imports or updates have a documented recovery route and do not silently destroy the previous workspace.
+- Plugin API changes have compatibility and migration guidance.
+
+## Immediate implementation slice
+
+The core now validates plugin definitions and registry size/uniqueness before save/load. Workspace import validates registry and storage data, preserves the current Plugin Manager artifact, replaces plugin storage as a workspace operation, and attempts to restore the prior registry/storage if any plugin fails to load. Background code refreshes are staged separately; confirmed manager updates request fresh code instead of reusing the executable cache. These are defense-in-depth and update-flow improvements; they do **not** make same-realm plugins safe or verify artifact identity. The next slices are import preview/backup UX, hash/signature-based artifact review, and an isolated runtime prototype.

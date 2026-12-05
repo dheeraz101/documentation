@@ -44,8 +44,8 @@ export function teardown() {
   <Step title="Validation">
     Core checks that the module exports `meta` (with `id`, `name`, `version`) and `setup` (a function).
   </Step>
-  <Step title="Permissions">
-    Permissions are set on the plugin (system plugins get elevated access).
+  <Step title="API setup">
+    Core creates a per-plugin API wrapper and runs `setup()` with a timeout. Permission metadata is currently descriptive for most browser capabilities; it is not a same-page security boundary.
   </Step>
   <Step title="Setup">
     `plugin.setup(api)` is called with a 5-second timeout.
@@ -142,11 +142,15 @@ Access it by **right-clicking** anywhere on the board.
 - Auto-re-enabled if disabled
 - Registers its own UI slot system via `api.registerUI()`
 
-## Security
+## Security and trust boundary
+
+Legacy v4/v5 plugin containers and API wrappers provide lifecycle/UI organization, **not a JavaScript security sandbox**. Those plugins are dynamically imported in the board page's realm and can use browser APIs directly. API v6 plugins opt into an opaque-origin iframe and a narrow capability bridge; see [Isolated Plugin Runtime](/api/isolated-runtime). Treat legacy community/manual plugins as code trusted with page-level access.
+
+Isolation is opt-in and does not authenticate a publisher. Do not describe legacy plugins as sandboxed or a SHA-256 match as a security review.
 
 ### Trusted Sources
 
-Plugins are checked against allowed sources:
+The loader recognizes these source labels:
 
 | Source | Description |
 |--------|-------------|
@@ -154,7 +158,7 @@ Plugins are checked against allowed sources:
 | `registry` | Installed from the Community Store |
 | `manual` | Installed via URL by the user |
 
-Plugins with unknown sources are blocked from loading.
+The label is not publisher authentication or artifact verification. Unknown labels may be rejected, but an accepted source value does not establish that code is safe.
 
 ### Permissions
 

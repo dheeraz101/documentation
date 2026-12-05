@@ -7,9 +7,9 @@ description: Guidance on plugin security and review checklist
 
 ## Important truth
 
-Blank Board v4 runs plugins in the same browser page. This is safer than before because plugins receive a restricted API and the core tracks cleanup, but it is not a hard security sandbox against malicious JavaScript.
+Blank Board v4/v5 plugins run in the same browser page. API v6 introduces an opt-in sandboxed iframe runtime with explicit capability mediation. The iframe reduces ambient authority but is not an operating-system process boundary.
 
-For full hostile-plugin isolation, future versions should support iframe or Web Worker plugins.
+Use v6 isolated plugins for code that can work with the restricted bridge. Legacy plugins retain page-level access.
 
 ## What v4 protects against
 
@@ -26,7 +26,7 @@ For full hostile-plugin isolation, future versions should support iframe or Web 
 
 ## What v4 cannot fully prevent
 
-A malicious plugin loaded into the same page can still attempt direct access to browser globals. Only install trusted community plugins, or move untrusted plugins to iframe mode in a future v5 architecture.
+A malicious legacy plugin loaded into the same page can still attempt direct access to browser globals. A v6 plugin can still misuse capabilities the user grants, consume resources, or exploit browser vulnerabilities; inspect publishers and source rather than treating a matching digest as proof of safety.
 
 ## Plugin review checklist
 

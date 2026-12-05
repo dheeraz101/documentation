@@ -1,0 +1,107 @@
+---
+title: Project Revamp Implementation Plan
+description: Sequenced, verifiable work for the Blank Board core, plugin ecosystem, documentation, and experience.
+---
+
+# Project Revamp Implementation Plan
+
+This is the working backlog for the platform direction in [Core and Plugin Platform RFC](./core-platform-rfc). The revamp is complete only when the acceptance criteria below are met; publishing an RFC or adding validation alone is not completion.
+
+## Guiding product outcome
+
+Make Blank Board an inviting, playful, highly customizable canvas that users can safely explore and developers can extend without relying on undocumented internals. Preserve a small core and broad plugin freedom, while making trust, compatibility, data handling, and recovery visible and dependable.
+
+## Workstreams and acceptance criteria
+
+### A. Core state and recovery — **In progress**
+
+- [x] Validate plugin IDs, names, URLs, enabled flags, registry size, and duplicate IDs before save/load.
+- [x] Validate workspace registry/storage namespace, entry count, and payload size before applying an import.
+- [x] Keep the existing trusted Plugin Manager entry when importing a workspace.
+- [x] Restore previous registry and plugin storage if any imported plugin fails to initialize.
+- [x] Add Plugin Manager import preview showing plugin origins, enablement, runtime, requested capabilities, and storage/add/remove counts.
+- [x] Add an optional exportable pre-import backup.
+- [x] Quiesce active plugins before workspace replacement and restore prior registry, plugin storage, and executable caches on import failure.
+- [ ] Guarantee rollback under quota exhaustion or a failure during restoration itself.
+- [x] Add workspace schema version 2 and v1-to-v2 migration.
+- [x] Ensure failed plugin setup disposes scoped resources; isolated runtime tears down iframe and event subscriptions on failure.
+
+**Exit:** malformed, oversized, duplicate, and partially failing imports leave the prior workspace usable and give the user a clear reason and recovery action.
+
+### B. Plugin distribution and update trust — **In progress; needs maintainer trust-key enrollment**
+
+- [x] Define v6 release fields for API compatibility, requested capabilities, release ID, and artifact digest; immutable publishing convention documented.
+- [x] Verify artifact digests before execution and reject v6 release-ID reuse with changed URL, version, metadata, or digest.
+- [x] Add catalog-signing/verification tools and fail-closed install/update behavior when catalog signatures are absent or untrusted.
+- [ ] Enroll a maintainer public key in core and publish the signed catalog/sidecar; define key rotation and compromise recovery.
+- [x] Stage background-fetched code separately so a refresh check cannot replace the code that executes on next boot.
+- [x] Route confirmed Plugin Manager updates and explicit reloads through the fresh-fetch path rather than a known-stale executable cache.
+- [x] Show installed-to-proposed version, execution mode, and requested capabilities before update; existing grants are intersected, not expanded.
+- [x] Provide release pinning, local release history, and rollback/last-known-good controls.
+- [ ] Add defer controls for catalog updates.
+- [ ] Hash and expose staged candidates, then require explicit approval before promotion and execution.
+- [x] Keep manual URL installs available as an explicitly high-trust path and label them accordingly.
+
+**Exit:** every execution maps to a user-reviewable immutable artifact, and an update cannot silently widen capabilities or replace the reviewed code.
+
+### C. Execution isolation and enforced capabilities — **Prototype implemented; focused browser review done, independent review remains**
+
+- [x] Implement an opaque-origin sandboxed iframe runtime and document its threat boundaries.
+- [x] Specify v6 RPC with source/origin checks, request IDs, payload limits, timeouts, quotas, and teardown.
+- [x] Mediate plugin storage, network, clipboard, events, and inter-plugin messaging through explicit grants; plugin UI is confined to its frame.
+- [x] Migrate the first-party About sample to v6 with a pinned versioned artifact.
+- [ ] Migrate remaining first-party plugins and provide a compatibility adapter/migration period for legacy same-realm plugins.
+- [x] Keep legacy/trusted mode visible and explain same-realm code's page-level access.
+- [x] Browser-check opaque origin, parent/storage isolation, blocked direct network, and teardown using the capability probe; record evidence and limitations.
+- [ ] Complete independent browser/CSP threat review, including interference by trusted legacy page code.
+
+**Exit:** a community plugin without a granted capability cannot invoke that capability through the supported API, cannot access another plugin's storage, and cannot directly access board-origin DOM or storage from its isolated context.
+
+### D. Plugin manager and discovery — **In progress**
+
+- [x] Normalize and validate JSON catalog entries; define a JSON Schema for plugin release manifests.
+- [x] Display execution mode, release pin, integrity digest, grants, source, and legacy page-access status.
+- [x] Add Starter Picks and isolated/legacy discovery filters.
+- [x] Add shareable, preview-before-import curated workspace bundles.
+- [ ] Improve category empty states and expand catalog-backed collections after catalog signing is configured.
+- [x] Make isolated capability revocation available in Plugin Manager and reload to enforce it.
+- [x] Add release history, pinning, rollback controls, and visible catalog-signature state; never imply a trust badge is a code audit or runtime restriction.
+- [ ] Add clear install/update event history and plugin-specific privacy notes.
+
+**Exit:** a new user can understand why a plugin requests access, install a sample, find it again, disable it, and recover their workspace without reading source code.
+
+### E. Developer platform — **In progress**
+
+- [x] Publish a typed v6 SDK contract, JSON manifest schema, and API migration policy.
+- [x] Provide isolated starter and capability-probe plugins, a dependency-free manifest/artifact validator, and a local preview server; live watcher/debugger tools remain open.
+- [ ] Document lifecycle ownership, storage limits, events, services, UI/accessibility, error behavior, and capability requests.
+- [x] Define compatibility tracks, deprecation notice period, and migration guidance.
+- [ ] Establish a registry contribution/review checklist and security disclosure/contact path.
+
+**Exit:** a developer can create, run, debug, package, and publish a plugin using supported tools and documented contracts only.
+
+### F. Documentation, quality, and operations — **In progress**
+
+- [x] Correct docs that overstated current sandbox and permission enforcement.
+- [x] Remove evaluation of fetched plugin JavaScript for metadata/version inspection; read community metadata from the JSON catalog and treat manual installs as explicitly user-described.
+- [x] Escape registry-derived metadata in Rollback Manager HTML and restrict remote plugin icon loading to HTTPS.
+- [x] Publish the platform RFC and add it to docs navigation.
+- [ ] Keep docs aligned with the shipped API using generated references or a checked contract inventory.
+- [ ] Add focused automated checks for manifest/registry consistency, API examples, bundle schema/migrations, and plugin lifecycle regressions.
+- [ ] Establish release checklist, vulnerability intake, dependency review, incident response, and supported browser policy.
+- [ ] Remove “indestructible”, “fully secure”, and similar absolute claims unless narrowly substantiated.
+
+**Exit:** each release has a documented compatibility/security review and public notes for behavior changes and known limitations.
+
+## Delivery sequence
+
+1. Complete A's remaining quota-failure atomicity and persistent recovery tests.
+2. Complete B's maintainer key enrollment, signed catalog, candidate promotion, defer controls, and durable pin/rollback verification.
+3. Complete independent browser/CSP review for C and migrate remaining first-party plugins to v6.
+4. Complete D's expanded signed-catalog discovery collections and keyboard/accessibility review.
+5. Complete E's local reload/debug tooling and registry contribution/security intake process.
+6. Complete F continuously; use acceptance checks as release gates.
+
+## Change policy
+
+Ship in small, reversible slices. Preserve legacy plugin loading during migration, but label its trust level accurately. Do not claim the platform is secure merely because metadata validates or API wrappers exist. Track compatibility, security, privacy, accessibility, performance, and recovery impacts for every core/API change.

@@ -1,0 +1,30 @@
+---
+title: "Browser Runtime Review: Isolated Plugin Prototype"
+description: "Evidence and limits from a local browser review of the API v6 iframe boundary"
+---
+
+# Scope
+
+Reviewed the local Blank Board page over loopback HTTP with the first-party About v6 artifact and the SDK Capability Probe. This is a focused browser verification of the iframe boundary and teardown, not an independent penetration test, release audit, or supported-browser certification.
+
+## Observed controls
+
+- The plugin runs in an iframe with `sandbox="allow-scripts"` and reports `location.origin === "null"`.
+- Access to parent `document` and same-origin `localStorage` from the isolated frame throws `SecurityError`.
+- With `storage` and `network` declared but not granted, both mediated calls return `Capability not granted` errors.
+- A direct `fetch()` from the frame is blocked by the frame CSP's `connect-src 'none'` directive.
+- Disabling the probe removes its iframe from the board.
+- The plugin remains able to render and use its own iframe DOM.
+
+The diagnostic implementation is [capability-probe.js](../../SDK/templates/capability-probe.js); its review manifest is [capability-probe.manifest.json](../../SDK/templates/capability-probe.manifest.json).
+
+## Residual risks and open review
+
+1. **Trusted legacy code can interfere with the host.** Legacy plugins execute in the parent realm, can mutate the board DOM, and can alter or navigate iframe elements. The v6 boundary isolates the plugin from parent data; it does not isolate the application from already-trusted parent scripts.
+2. **Publisher trust requires maintainer configuration.** The trust-key map is intentionally empty in this checkout. Therefore the community catalog is browse-only; install/update and curated-bundle generation remain blocked until the owner pins a public key in core and publishes a valid signature sidecar.
+3. **Resource exhaustion is not fully contained.** A tight CPU loop or excessive DOM rendering inside the iframe can still hurt responsiveness. RPC quotas do not impose a browser-enforced CPU or memory budget.
+4. **Not covered:** browser-version matrix, sandbox escape research, CSP response-header deployment, race/fuzz testing, clipboard permission UX, realistic storage quota exhaustion, or multi-tab import/recovery races.
+
+## Result
+
+The observed v6 frame boundary behaved as designed for origin, DOM/storage, direct network, mediated capability denial, and teardown. Do not describe the entire platform as secure: legacy plugins remain page-trusted, the catalog trust key is not enrolled, and independent browser security review is still required.

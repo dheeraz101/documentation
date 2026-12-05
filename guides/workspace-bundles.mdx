@@ -33,7 +33,11 @@ window.blankBoard.core.exportWorkspace();
 1. Open the **Plugin Manager**.
 2. Click **Import Workspace**.
 3. Select your `.blankboard` or `.json` file.
-4. Blank Board will automatically restore all plugins, layout positions, and settings, and restart the board.
+4. Review plugin source, execution mode, requested capabilities, removals, and storage size. A bundle can install and run JavaScript plugins, so only import bundles from sources you trust.
+5. Isolated v6 grants start unchecked. Grant only what you approve. The preview offers a backup of the current workspace before replacement.
+6. Blank Board validates the registry and plugin storage data before replacing the active workspace. The current plugin registry and local plugin storage are restored if a plugin in the imported workspace fails to initialize.
+
+The Plugin Manager provides the user-facing preview and backup flow. Direct calls to the core API are programmatic operations and do not prompt; callers must present their own confirmation. Workspace schema v1 bundles are migrated to v2 at import. Plugin IndexedDB data is not included in the current `.blankboard` storage dump.
 
 Programmatically:
 
@@ -49,6 +53,7 @@ await window.blankBoard.core.importWorkspace(jsonWorkspaceString);
 {
   "name": "Blank Board Workspace",
   "version": "5.0.0",
+  "schemaVersion": 2,
   "exportedAt": "2026-08-17T12:00:00.000Z",
   "registry": [
     {

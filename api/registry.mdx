@@ -113,13 +113,16 @@ api.deletePlugin('my-plugin');
 
 **Returns:** `boolean` — `true` if successful, `false` if not found
 
-### `api.reloadPlugin(id)`
+### `api.reloadPlugin(id, options?)`
 
 Unload and reload a single plugin without restarting the whole board.
 
 ```javascript
 await api.reloadPlugin('my-plugin');
+await api.reloadPlugin('my-plugin', { fresh: true });
 ```
+
+`fresh: true` bypasses the executable code cache for cross-origin plugins and adds a cache-busting query for same-origin module URLs. For isolated v6 plugins it also downloads and verifies the pinned SHA-256 artifact digest. A digest does not authenticate the publisher. An optional `fallbackDefinition` lets the Plugin Manager restore a previously working release if the candidate fails.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -145,6 +148,21 @@ await api.restart();
 <Info>
   `restart()` is useful after bulk registry changes or when you need a clean slate.
 </Info>
+
+### Workspace preview and import
+
+`window.blankBoard.core.previewWorkspace(data)` validates and summarizes a bundle without mutating the current workspace. It reports plugin modes, capability requests, storage size, and additions/removals. `importWorkspace` accepts optional explicit isolated grants; any omitted v6 grant is denied. The Plugin Manager provides confirmation and optional backup UI; direct API callers must do so themselves.
+
+```javascript
+const preview = window.blankBoard.core.previewWorkspace(bundleText);
+await window.blankBoard.core.importWorkspace(bundleText, {
+  capabilityGrants: { "sample-plugin": ["storage"] }
+});
+```
+
+### Release pinning and rollback
+
+`api.getPluginReleaseHistory(id)` returns the locally retained release manifests. `api.pinPluginRelease(id, releaseId?)` prevents updates away from the selected release; `api.unpinPluginRelease(id)` restores update availability. `api.rollbackPluginRelease(id, releaseId)` restores a recorded manifest, verifies isolated artifacts, and pins the selected release. Legacy rollback requires a distinct recorded URL or a saved executable snapshot.
 
 ## Plugin ID
 

@@ -1,0 +1,17 @@
+---
+title: "Plugin API Migration Policy"
+description: "Compatibility, deprecation, and migration guidance for plugin authors"
+---
+
+## API tracks
+
+- **v4/v5 legacy:** existing same-page modules remain supported as a compatibility track. Permission declarations are descriptive, not enforced. Keep legacy code only when it needs existing host APIs and is trusted.
+- **v6 isolated:** opt-in self-contained ES modules inside an opaque-origin iframe. APIs are asynchronous and limited to capabilities a user grants. Refer to the [SDK](../../SDK/README.md) source files and [isolated runtime model](../api/isolated-runtime.mdx).
+
+Do not merely change `apiVersion` or `executionMode`. Review the code, replace ambient APIs with the v6 bridge, declare minimum capabilities, compute the digest from the exact artifact bytes, and publish an immutable release.
+
+## Compatibility and deprecation
+
+The catalog must declare core compatibility for each release. Core must reject unsupported API majors instead of guessing. No installed plugin is silently migrated or granted new permissions. Breaking SDK/runtime changes require a new API major, migration notes, and at least two stable core releases of compatibility notice before removal. Emergency security revocation may shorten that window, with a user-visible explanation and recovery path.
+
+The platform should publish API changes, capability semantics, storage changes, and migration examples together. A future signed catalog format must be versioned separately: artifact hashes protect byte integrity but do not identify the publisher.

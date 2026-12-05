@@ -1,128 +1,48 @@
 ---
-title: Permissions
-description: "Control cross-plugin access and capabilities"
+title: Permissions and Trust Boundaries
+description: What plugin permission metadata means today and what it does not enforce.
 ---
 
-## Overview
+# Permissions and Trust Boundaries
 
-Blank Board includes a permissions system that controls what plugins can do to other plugins' containers. This prevents unauthorized plugins from modifying or moving other plugins' UI.
+## Legacy API v4/v5 boundary
 
-## api.setPluginPermissions(pluginId, permissions)
+Plugins are loaded into the board page's JavaScript realm. Permission declarations and the `api` wrapper are useful API conventions, but they do **not** restrict arbitrary JavaScript from using browser globals, reading page-origin storage, or changing page DOM. A plugin container is a lifecycle/UI boundary, not a security sandbox.
 
-Set permissions for a plugin.
+Only install plugins whose source you trust with page-level access. A permission badge is a statement of requested/intended access, not proof that the runtime enforces the restriction. See [Security and Privacy Rules](/guides/security-rules) and the [Core and Plugin Platform RFC](/roadmap/core-platform-rfc).
+
+## Legacy UI-operation checks
+
+The current API includes runtime flags used by selected helper methods, such as `api.updatePlugin()`, to decide whether to modify another plugin's managed container. These checks can reduce accidental interference between well-behaved plugins. They are not a security boundary: same-realm code can bypass the helper and mutate the DOM directly.
 
 ```javascript
-api.setPluginPermissions('plugin-manager', {
-  isSystem: true,
-  canModifyOthers: true,
-  canMoveOthers: true
+api.updatePlugin('another-plugin', (container) => {
+  container.classList.add('highlighted');
 });
 ```
 
-### Signature
+The exact behavior of these helpers is version-specific. Do not use them to protect secrets, enforce user consent, or defend against a malicious plugin.
 
-```javascript
-api.setPluginPermissions(pluginId: string, permissions?: {
-  canMoveOthers?: boolean;
-  canModifyOthers?: boolean;
-  isSystem?: boolean;
-}): void
-```
+## Declaring requested capabilities
 
-| Permission | Type | Default | Description |
-|------------|------|---------|-------------|
-| `canMoveOthers` | `boolean` | `false` | Can move other plugins' containers |
-| `canModifyOthers` | `boolean` | `false` | Can modify other plugins' DOM via `updatePlugin()` |
-| `isSystem` | `boolean` | `false` | Marks plugin as a system plugin (informational) |
+Plugins may include `meta.permissions` (or registry `permissions`) to communicate intended capabilities to users and tooling. Known labels include:
 
-### Default Permissions
-
-All plugins start with these defaults:
-
-```javascript
-{
-  canMoveOthers: false,
-  canModifyOthers: false,
-  isSystem: false
-}
-```
-
-### How It Works
-
-When `api.updatePlugin(targetId, updater)` is called:
-
-1. If the caller is updating **its own** container → always allowed
-2. If the caller is updating **another** plugin's container → checked against `canModifyOthers`
-3. If the caller lacks permission → the update is silently blocked (logged to console)
-
-```javascript
-// Plugin A sets permissions
-api.setPluginPermissions('plugin-a', { canModifyOthers: true });
-
-// Plugin A can now modify Plugin B's container
-api.updatePlugin('plugin-b', (el) => {
-  el.style.borderColor = 'blue';  // ✅ Allowed
-});
-
-// Plugin C (no permissions) tries to modify Plugin B
-api.updatePlugin('plugin-b', (el) => {
-  el.style.borderColor = 'red';  // ❌ Blocked, console warning
-});
-```
-
-## System Plugins
-
-The **Plugin Manager** is the primary system plugin. It gets elevated permissions automatically:
-
-```javascript
-// Set during plugin loading in core.js:
-api.setPluginPermissions(def.id, {
-  isSystem: def.id === 'plugin-manager',
-  canModifyOthers: def.id === 'plugin-manager',
-  canMoveOthers: true
-});
-```
-
-System plugins cannot be deleted by the Plugin Manager (they show "System Protected" instead of delete/pause buttons).
-
-## Security Model
-
-| Scenario | Allowed? |
-|----------|----------|
-| Plugin modifying its own container | ✅ Always |
-| Plugin modifying another (with permission) | ✅ Yes |
-| Plugin modifying another (no permission) | ❌ Blocked |
-| Plugin Manager modifying any plugin | ✅ Always |
-| Deleting Plugin Manager | ❌ Protected |
-
-<Info>
-  The permissions system is runtime-only — it's not persisted to localStorage. Permissions are set during plugin loading and reset on page reload.
-</Info>
-
-## Declared permissions (`meta.permissions`)
-
-Plugins declare their requested runtime capabilities in `meta.permissions`. These names are checked by the core when a plugin attempts actions that require explicit consent.
-
-| Permission | Meaning |
+| Permission label | Intended use |
 |---|---|
-| `storage` | Plugin can use its own namespaced storage. |
-| `ui` | Plugin can create/use its own container and UI helpers. |
-| `bus` | Plugin can listen/emit events through the event bus. |
-| `hooks` | Plugin can register/use hooks. |
-| `layout` | Plugin can use draggable/resizable helpers. |
-| `clipboard` | Plugin can write text to clipboard through `api.copyText`. |
-| `network` | Plugin can use `api.fetch`. |
-| `globalCSS` | Plugin can inject global CSS. Dangerous. Use only for trusted themes/system plugins. |
-| `theme` | Plugin can act as a theme-level plugin. |
-| `modifyOthers` | Plugin can access/modify other plugin containers. System only. |
-| `moveOthers` | Plugin can dock/undock/move other plugins. System only. |
-| `rawBoard` | Plugin can directly access the real board element without warnings. System only. |
-| `system` | Full trust mode. Reserved for Plugin Manager and official core plugins. |
+| `ui` | Create and manage the plugin's own UI. |
+| `storage` | Persist plugin-owned data using the API. |
+| `bus` | Communicate through board events. |
+| `hooks` | Register or use extension hooks. |
+| `layout` | Use managed position/size behavior. |
+| `network` | Make network requests. |
+| `clipboard` | Use clipboard helpers. |
+| `events` | Subscribe to the isolated runtime's allowlisted board resize event. |
+| `messaging` | Send namespaced messages between plugins. |
+| `globalCSS` | Apply styles beyond the plugin's own container. |
+| `modifyOthers`, `moveOthers`, `rawBoard`, `system` | High-impact board or cross-plugin operations. |
 
-Default normal plugin permissions:
+For legacy v4/v5 plugins, these labels are not a browser capability gate. Do not describe them as enforced permissions. Use the narrow API helpers and cleanup mechanisms for well-behaved plugins, and keep requested capabilities accurate and minimal.
 
-```js
-['storage', 'ui', 'bus', 'hooks', 'layout']
-```
+## Isolated API v6
 
-System plugins receive broader permissions because they manage the board itself. Do not give `system` permission to community plugins unless you personally audited the code.
+V6 runs inside a sandboxed opaque-origin iframe. The core mediates storage, network, clipboard, events, and messaging through a validated RPC bridge. Grants are explicit, scoped to that plugin, and revocable from Plugin Manager details. The model is opt-in; existing plugins are not silently migrated. See [Isolated Plugin Runtime](/api/isolated-runtime).

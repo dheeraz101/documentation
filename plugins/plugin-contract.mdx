@@ -3,7 +3,7 @@ title: Plugin Contract
 description: Contract and rules for Blank Board plugins (v4)
 ---
 
-# Blank Board Plugin Contract v4
+# Blank Board Plugin Contract (legacy same-realm API)
 
 Blank Board plugins are ES modules. Every plugin must export `meta` and `setup(api)`.
 
@@ -27,7 +27,11 @@ export function setup(api) {
 }
 ```
 
-## Hard rules
+## Recommendations (not a sandbox)
+
+These rules help plugins cooperate with lifecycle cleanup and other plugins. They are conventions, not security enforcement for legacy v4/v5 modules. Legacy plugins execute in the board page's JavaScript realm, so they can bypass these rules and access browser APIs directly. API v6 plugins can opt into the isolated bridge described in [Isolated Plugin Runtime](/api/isolated-runtime). Permission metadata does not prevent arbitrary same-realm JavaScript access for legacy modules.
+
+## Plugin authoring guidelines
 
 1. Use `api.container`, not `document.body`, for plugin UI.
 2. Use `api.storage`, not `localStorage` directly.
