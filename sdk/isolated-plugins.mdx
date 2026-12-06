@@ -1,0 +1,121 @@
+---
+title: Isolated Plugins (API v6)
+description: "The sandboxed iframe contract, capability bridge, limits, and lifecycle"
+---
+
+## Contract
+
+An isolated plugin is one self-contained ES module. It may not import other modules.
+
+```javascript
+export const meta = {
+  id: 'isolated-hello',
+  name: 'Isolated Hello',
+  version: '1.0.0',
+  compat: '^5.0.0'
+};
+
+export async function setup(api) {
+  const button = document.createElement('button');
+  button.textContent = 'Count: 0';
+  api.container.append(button);
+
+  let count = await api.storage.get('count') ?? 0;
+  button.onclick = async () => {
+    count += 1;
+    button.textContent = `Count: ${count}`;
+    await api.storage.set('count', count);
+  };
+
+  return () => button.remove();
+}
+```
+
+The runtime verifies that the module's `meta.id`, `meta.name`, and `meta.version` match the manifest exactly.
+
+## Runtime boundary
+
+- The plugin runs in an iframe with `sandbox="allow-scripts"` and an **opaque origin**.
+- It cannot read the board DOM, board `localStorage`, cookies, or `parent.document`.
+- Direct `fetch`, forms, workers, objects, and external resources are blocked by the frame CSP.
+- All host access goes through a validated `postMessage` RPC bridge.
+- The parent accepts messages only from that iframe (`event.source`) and only with the opaque origin (`event.origin === "null"`).
+
+Isolation reduces ambient authority. It is not an OS process boundary and does not protect the board from legacy plugins that already run in the parent realm.
+
+## API surface
+
+| Member | Description |
+|---|---|
+| `api.version` | `6.0.0` |
+| `api.pluginId` | This plugin's id |
+| `api.meta` | Manifest metadata |
+| `api.container` | The plugin's root element inside the iframe |
+| `api.storage.get/set/remove(key)` | Async, namespaced storage (requires `storage`) |
+| `api.notify(message, type?, duration?)` | Toast in the host UI |
+| `api.copyText(text)` | Clipboard write (requires `clipboard`) |
+| `api.fetch(url, options?)` | Mediated HTTP(S) fetch (requires `network`) |
+| `api.window.setPosition(x, y)` | Move the host window |
+| `api.window.setSize(width, height)` | Resize the host window |
+| `api.window.bringToFront()` | Focus the host window |
+| `api.window.getBounds()` | Host window bounds |
+| `api.bus.on('board:resize', cb)` | Board resize event (requires `events`) |
+| `api.bus.on('plugin:message', cb)` | Inter-plugin messages (requires `messaging`) |
+| `api.bus.emit('plugin:message', { topic, data })` | Send a namespaced message (requires `messaging`) |
+| `api.injectCSS(css)` | Style element inside the iframe |
+| `api.setTimeout/setInterval/requestAnimationFrame` | Timers cleaned up on dispose |
+
+Everything that crosses the bridge is async. `storage`, `network`, `clipboard`, `events`, and `messaging` must be requested in the manifest and granted by the user. `ui` is not a capability; it is the plugin's own iframe content.
+
+## Capabilities
+
+| Capability | Grants |
+|---|---|
+| `storage` | Read/write/remove this plugin's key-value data |
+| `network` | HTTP(S) requests without credentials or redirects |
+| `clipboard` | Write text to the clipboard |
+| `events` | Subscribe to `board:resize` |
+| `messaging` | Subscribe to and emit `plugin:message` |
+
+Grants are explicit, per plugin, checked on every call, and revocable from Plugin Manager details. Revocation takes effect when the runtime reloads. An update intersects existing grants with the new request; it never silently expands them.
+
+## Limits
+
+| Limit | Value |
+|---|---|
+| Artifact size | 2 MB |
+| RPC message size | 256 KB |
+| Network response | 1 MB |
+| Network request body | 100 KB |
+| Storage value | 100 KB |
+| Clipboard text | 100 KB |
+| RPC rate | 60 messages/second |
+| Startup timeout | 12 seconds |
+| RPC timeout | 12 seconds |
+| Network timeout | 10 seconds |
+| Host window size | 120-3000 px |
+
+## Lifecycle
+
+1. Core fetches the artifact, verifies its SHA-256 digest, and caches it by plugin id and digest.
+2. The iframe boots, receives an `init` message with a random channel id, and evaluates the module.
+3. `setup(api)` runs. Its return value, plus an exported `teardown`, become the cleanup.
+4. On unload, the host sends `dispose`, waits up to 300 ms for cleanup, removes the iframe, and releases subscriptions and timers.
+
+## What v6 does not have yet
+
+The isolated bridge intentionally exposes a small surface. It currently has no services registry, hooks, plugin-management/registry access, UI slots, or direct IndexedDB. Complex system plugins should remain on the legacy track until those capabilities are designed.
+
+## Testing
+
+Use the local server and the capability probe:
+
+```bash
+npm run serve
+```
+
+Open <http://127.0.0.1:4173/Another/index.html>, install the probe manually with `storage` and `network` requested but not granted, and confirm that bridge calls are denied and direct network is blocked.
+
+<Warning>
+  The capability probe is a diagnostic fixture. Do not publish it as a community plugin.
+</Warning>

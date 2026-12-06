@@ -1,0 +1,91 @@
+---
+title: Manifest Reference
+description: "Registry catalog entries, isolated release fields, and the JSON Schema"
+---
+
+## Where manifests live
+
+- **Catalog entry**: one object in `Empty_Plugins/plugins.json`, served to the Plugin Manager.
+- **Release manifest**: the fields that describe an immutable isolated artifact (same object shape).
+- **Plugin module**: exports `meta` at runtime. For isolated releases `meta.id`, `meta.name`, and `meta.version` must match the manifest.
+
+## Required fields
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string | Lowercase kebab-case, unique in the catalog |
+| `name` | string | Display name, 1-120 characters |
+| `version` | string | Release version, max 64 characters |
+| `url` | string | HTTP(S) URL to a `.js` module |
+
+## Optional catalog fields
+
+| Field | Description |
+|---|---|
+| `author`, `description`, `icon`, `category`, `date`, `changelog` | Discovery metadata |
+| `compat` | Core compatibility range, for example `>=5.0.0` |
+| `permissions` | Requested capabilities |
+| `trust` | Informational catalog label; not authentication |
+| `enabled` | Local registry state |
+| `source` | `system`, `registry`, or `manual` (runtime registry only) |
+
+## Isolated release fields
+
+| Field | Required | Description |
+|---|---|---|
+| `executionMode` | yes | `"isolated"` |
+| `apiVersion` | yes | Must be `6` |
+| `releaseId` | yes | Immutable id such as `about@1.0.0` |
+| `integrity` | yes | `sha256-` + Base64 SHA-256 of the exact artifact bytes |
+| `permissions` | yes | Subset of `ui`, `storage`, `network`, `clipboard`, `events`, `messaging` |
+| `grantedCapabilities` | runtime | User grants; only capabilities present in `permissions` |
+
+Core rejects an isolated entry unless:
+
+- `apiVersion === 6`, `version` and `releaseId` are non-empty,
+- the URL path contains the declared version (no floating release URLs),
+- the URL path ends in `.js`,
+- `integrity` matches `^sha256-[A-Za-z0-9+/]{43}=$`,
+- every requested capability is supported,
+- grants are a subset of requests.
+
+The same `releaseId` may not be reused with different bytes, URL, version, name, mode, permissions, or compatibility metadata. Release history enforces this.
+
+## JSON Schema
+
+`SDK/plugin.schema.json` is a draft 2020-12 schema for release manifests:
+
+```json
+{
+  "id": "isolated-hello",
+  "name": "Isolated Hello",
+  "version": "1.0.0",
+  "url": "https://example.com/releases/isolated-hello/1.0.0/isolated-hello.js",
+  "executionMode": "isolated",
+  "apiVersion": 6,
+  "releaseId": "isolated-hello@1.0.0",
+  "integrity": "sha256-...",
+  "permissions": ["ui", "storage"],
+  "compat": ">=5.0.0"
+}
+```
+
+## Computing integrity
+
+```bash
+node -e "const c=require('crypto'),f=require('fs');const b=f.readFileSync('plugin.js');console.log('sha256-'+c.createHash('sha256').update(b).digest('base64'))"
+```
+
+Or let the validator compute the expected value:
+
+```bash
+npm run validate:plugin -- manifest.json plugin.js
+```
+
+<Warning>
+  Never replace the bytes behind a published release URL. Publish a new version path, `releaseId`, and digest instead.
+</Warning>
+
+## Compatibility ranges
+
+`compat` uses simple comparison terms: `>=`, `>`, `<=`, `<`, `=`, `^`, `~`. For example `>=5.0.0` or `^5.0.0`. A range that cannot be parsed is treated as incompatible.

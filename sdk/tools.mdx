@@ -1,0 +1,122 @@
+---
+title: SDK Tools
+description: "Validate, serve, sign, and verify with the zero-dependency SDK scripts"
+---
+
+All SDK tools are plain Node ESM scripts with no npm dependencies.
+
+## Local preview server
+
+```bash
+node SDK/serve-local.mjs 4173
+# or
+npm run serve
+```
+
+- Binds only to `127.0.0.1`.
+- Serves the repository root; `/` opens `Another/index.html`.
+- Blocks path traversal outside the repository.
+- Sends `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and `Cache-Control: no-store`.
+
+Useful URLs:
+
+| URL | Purpose |
+|---|---|
+| `http://127.0.0.1:4173/` | The board |
+| `http://127.0.0.1:4173/tests/smoke.html` | Browser smoke test |
+| `http://127.0.0.1:4173/SDK/templates/isolated-hello.js` | Template source |
+
+## Validate a release
+
+```bash
+node SDK/validate-plugin.mjs <manifest.json> <artifact.js>
+# or
+npm run validate:plugin -- <manifest.json> <artifact.js>
+```
+
+Checks:
+
+- kebab-case `id`, plus required `name`, `version`, and `url`,
+- the artifact's exported `meta.id`, `meta.name`, and `meta.version` match the manifest,
+- for isolated releases: `apiVersion 6`, `releaseId`, a supported capability list, and a versioned `.js` URL,
+- the manifest `integrity` is a valid SRI value and equals the SHA-256 of the artifact bytes,
+- the artifact is self-contained (no static or dynamic imports),
+- the artifact is at most 2 MB.
+
+On success it prints the artifact's Base64 SHA-256 digest.
+
+## Catalog key utilities
+
+Generate a keypair **offline**, outside the repository:
+
+```bash
+node SDK/generate-catalog-key.mjs private.pem public.pem
+```
+
+- RSA 3072-bit, PKCS#8 private key, SPKI public key.
+- Refuses to overwrite existing files.
+- The private key is written with owner-only permissions where supported.
+
+Derive the `keyId` and pinning value:
+
+```bash
+node SDK/catalog-key-info.mjs public.pem
+```
+
+Outputs `{ keyId, spkiBase64 }`. `keyId` is the first 16 hex characters of the SHA-256 of the SPKI DER bytes.
+
+## Sign the catalog
+
+```bash
+node SDK/sign-catalog.mjs Empty_Plugins/plugins.json private.pem <key-id> Empty_Plugins/plugins.signature.json
+```
+
+Produces:
+
+```json
+{
+  "algorithm": "RSA-PSS-SHA256",
+  "keyId": "…",
+  "signature": "…"
+}
+```
+
+The signature covers the **exact UTF-8 bytes** of `plugins.json`. Reformatting the JSON invalidates it.
+
+## Verify the catalog
+
+```bash
+node SDK/verify-catalog.mjs Empty_Plugins/plugins.json Empty_Plugins/plugins.signature.json public.pem
+# or
+npm run verify:catalog -- Empty_Plugins/plugins.json Empty_Plugins/plugins.signature.json public.pem
+```
+
+## Repository scripts
+
+| Script | Command |
+|---|---|
+| `npm run serve` | Local preview on port 4173 |
+| `npm run check` | Static repository checks |
+| `npm run sync:manager` | Copy the Plugin Manager source into the bundled fallback |
+| `npm run validate:plugin` | Manifest + artifact validation |
+| `npm run sign:catalog` | Sign `plugins.json` |
+| `npm run verify:catalog` | Verify a catalog signature |
+
+## Keep the bundled manager in sync
+
+The board ships a fallback copy of the Plugin Manager at `Another/plugins/plugin-manager.js`. After editing `Empty_Plugins/plugin-manager.js`:
+
+```bash
+npm run sync:manager
+```
+
+`npm run check` fails when the two files differ.
+
+## Templates
+
+| File | Purpose |
+|---|---|
+| `templates/isolated-hello.js` + manifest | Minimal v6 plugin with storage |
+| `templates/capability-probe.js` + manifest | Manual boundary diagnostic; never publish |
+
+Copy a template into `releases/<plugin-id>/<version>/` and update `meta`, the manifest, and the digest together.

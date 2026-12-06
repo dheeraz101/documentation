@@ -1,0 +1,225 @@
+---
+title: Legacy Plugin API
+description: "The v5 same-page plugin contract: lifecycle, container rules, and the full api surface"
+---
+
+## Contract
+
+A legacy plugin is a standalone ES module:
+
+```javascript
+export const meta = {
+  id: 'my-plugin',
+  name: 'My Plugin',
+  version: '1.0.0',
+  compat: '>=5.0.0'
+};
+
+export function setup(api) {
+  api.container.textContent = 'Hello';
+}
+
+export function teardown() {
+  // Optional. The sandbox also auto-disposes tracked resources.
+}
+```
+
+`meta.id` must match the registry entry exactly. `meta.name` and `meta.version` must be strings. `setup` runs with a **6 second timeout**; a timeout unloads the plugin and reports a failure.
+
+`setup` may also return a cleanup function. Both the returned cleanup and the exported `teardown()` run when the plugin unloads, then the sandbox disposes everything it tracked.
+
+## Containers
+
+`api.container` is a lazily created, draggable, resizable window managed by the core.
+
+<Warning>
+  Only read `api.container` if your plugin actually needs a board window. A plugin that renders elsewhere (a full-screen manager, a theme, a global overlay) must not touch it, or the board will create an empty window for it.
+</Warning>
+
+Rules:
+
+- Render plugin UI inside `api.container`.
+- Do not implement your own drag or resize logic for the container.
+- Do not override container positioning; docked containers are managed by the layout system.
+- Use `api.boardEl` or `document.body` only for genuinely global plugins (themes, layout engines, overlays), and clean up in teardown.
+
+## API surface
+
+### Identity
+
+| Member | Description |
+|---|---|
+| `api.version` | Core API version string (`5.0.0`) |
+| `api.pluginId` | This plugin's id |
+| `api.meta` | The registry definition passed to the plugin |
+| `api.getPluginId()` | Same as `pluginId` |
+| `api.container` | This plugin's window (creates it on first read) |
+| `api.getContainer(id)` | Another plugin's container, or `null` |
+| `api.getPlugin(id)` | Alias of `getContainer` |
+| `api.boardEl` | The board canvas element |
+
+### Event bus
+
+```javascript
+const off = api.bus.on('board:ready', (data) => {});
+api.bus.once('storage:change', (data) => {});
+api.bus.emit('my-plugin:something', { value: 1 });
+api.bus.off('board:ready', handler);
+off(); // returned unregister function
+```
+
+Listeners registered through `api.bus.on/once` are removed automatically on unload.
+
+Core events include `board:ready`, `board:allPluginsLoaded`, `board:restarted`, `board:resize`, `plugin:loaded`, `plugin:unloaded`, `plugin:crashed`, `plugin:error`, `plugin:dragstart`, `plugin:dragend`, `plugin:resized`, `plugin:docked`, `plugin:undocked`, `plugin:updated`, `window:focus`, `service:registered`, `service:unregistered`, `storage:change`, `registry:saved`, and `workspace:exported/imported/recovery-failed`.
+
+### Storage
+
+```javascript
+api.storage.set('theme', 'dark');
+const theme = api.storage.get('theme');       // null when absent
+api.storage.remove('theme');
+api.storage.list();                          // keys in THIS plugin's namespace
+api.storage.clear();                         // clears THIS plugin's namespace only
+```
+
+Keys are namespaced as `plugin:{pluginId}:{key}`. `getForPlugin(id, key)` and `setForPlugin(id, key, value)` only accept your own plugin id; cross-plugin storage access is denied.
+
+Large data goes to IndexedDB:
+
+```javascript
+await api.storage.db.set('canvas', blob);
+const blob = await api.storage.db.get('canvas');
+await api.storage.db.delete('canvas');
+```
+
+### Services (inter-plugin RPC)
+
+```javascript
+api.services.register('audio-engine', { play });
+api.services.get('audio-engine');
+api.services.has('audio-engine');
+api.services.list();
+```
+
+Registrations are cleaned up automatically on unload.
+
+### Timers
+
+```javascript
+api.setInterval(fn, 1000);
+api.setTimeout(fn, 500);
+api.requestAnimationFrame(fn);
+```
+
+All are cancelled on unload. Prefer these over the global timer functions.
+
+### CSS
+
+```javascript
+const style = api.injectCSS(`
+  .widget { padding: 16px; }
+`);
+
+api.injectCSS(`body { background: #000; }`, { global: true });
+api.removeCSS();
+```
+
+Scoped CSS is wrapped under `[data-plugin-id="{pluginId}"]`. Use `{ global: true }` only for themes or global overlays. The injected style is removed on unload.
+
+<Info>
+  The older form `api.injectCSS(pluginId, css, options)` is still accepted for compatibility. New plugins should pass only the CSS and options.
+</Info>
+
+### UI helpers
+
+```javascript
+api.notify('Saved', 'success', 3000);
+const modal = api.showModal({ title: 'Confirm', content: '<p>Sure?</p>', onClose: () => {} });
+modal.close();
+
+api.registerToolbarButton({ id: 'save', label: 'Save', onClick: save });
+api.registerSidebarItem({ id: 'panel', icon: '📌', onClick: openPanel });
+api.registerContextMenuItem('Open panel', openPanel);
+api.registerShortcut('ctrl+s', save);
+
+api.registerUI('header-actions', element, 'my-button'); // Plugin Manager slot
+```
+
+### Windows
+
+```javascript
+api.window.bringToFront();
+api.window.setPosition(100, 80);
+api.window.setSize(320, 240);
+const rect = api.window.getBounds();
+```
+
+### Hooks
+
+```javascript
+api.registerHook('before-save', (payload) => {});
+api.useHook('before-save', data);
+api.removeHook('before-save', handler);
+```
+
+Hooks are cleaned up on unload.
+
+### Plugin management
+
+Available to plugins such as the Plugin Manager:
+
+```javascript
+api.registry.getAll();
+api.registry.get('clock-widget');
+api.registry.save(nextRegistry);
+
+await api.togglePlugin('clock-widget');
+await api.deletePlugin('clock-widget');
+await api.installPlugin('my-plugin', 'https://example.com/plugin.js', 'My Plugin');
+await api.reloadPlugin('clock-widget');
+await api.restart();
+
+api.getPluginReleaseHistory('clock-widget');
+api.pinPluginRelease('clock-widget', 'clock-widget@1.2.0');
+api.unpinPluginRelease('clock-widget');
+await api.rollbackPluginRelease('clock-widget', 'clock-widget@1.2.0');
+api.verifyPluginCatalog(rawBytes, signature);
+
+api.exportWorkspace();
+api.previewWorkspace(bundle);
+await api.importWorkspace(bundle, { capabilityGrants: {} });
+```
+
+<Info>
+  `api.unloadPlugin(id)` is currently an alias of `deletePlugin(id)` and removes the plugin from the registry. Prefer `togglePlugin` to disable a plugin temporarily.
+</Info>
+
+### Utilities
+
+```javascript
+api.makeDraggable(el);   // for your own elements, not the container
+api.makeResizable(el);
+const debounced = api.debounce(fn, 250);
+const throttled = api.throttle(fn, 100);
+```
+
+### Environment
+
+| Member | Description |
+|---|---|
+| `api.isSafeMode` / `api.safeMode` | Whether the board booted in Safe Mode |
+| `api.core` | The core controller |
+| `api.getPluginPermissions(id)` | Permission record for a plugin |
+| `api.setPluginPermissions(id, perms)` | Update a permission record |
+
+## Cleanup checklist
+
+1. Prefer `api.*` timers, listeners, and CSS so disposal is automatic.
+2. Return a cleanup function from `setup` and/or export `teardown`.
+3. Remove any global DOM nodes you created.
+4. Close media elements, audio contexts, and workers you own.
+5. Never leave intervals or listeners on `window`, `document`, or other plugins' elements.
+
+## Trust model
+
+Legacy plugins execute in the board's JavaScript realm. They can access browser globals directly, and declared permissions are metadata rather than an enforced boundary. Install only code you trust.

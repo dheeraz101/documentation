@@ -52,64 +52,66 @@ api.storage.remove('my-counter');
 
 ### `storage.list()`
 
-Returns an array of all localStorage keys.
+Returns the keys stored by **this plugin** (the `plugin:{pluginId}:` prefix is stripped).
 
 ```javascript
 const keys = api.storage.list();
-// → ['board-plugins-registry', 'my-counter', ...]
+// → ['theme', 'window-state']
 ```
 
 **Returns:** `string[]`
 
 ### `storage.clear()`
 
-Clears **all** localStorage data. Use with caution.
+Clears **this plugin's** stored data. It never touches other plugins or the board registry.
 
 ```javascript
 api.storage.clear();
 ```
 
-<Warning>
-  `storage.clear()` removes everything, including other plugins' data and the plugin registry.
-</Warning>
+### `storage.db`
 
-## Plugin-Scoped Storage
+Async IndexedDB storage for large values (blobs, audio, canvas data, large JSON):
 
-These methods automatically prefix keys with `plugin:{pluginId}:`, preventing collisions between plugins. The current plugin ID is determined automatically.
+```javascript
+await api.storage.db.set('drawing', blob);
+const drawing = await api.storage.db.get('drawing');
+await api.storage.db.delete('drawing');
+```
+
+## Plugin-scoped helpers
+
+These accept a plugin ID for compatibility, but the sandbox only allows your own ID.
 
 ### `storage.getForPlugin(pluginId, key)`
 
-Retrieve a value scoped to a specific plugin.
-
 ```javascript
 const theme = api.storage.getForPlugin(meta.id, 'theme');
-// Actually reads from localStorage key: "plugin:my-plugin:theme"
 ```
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `pluginId` | `string` | Plugin ID to scope to |
-| `key` | `string` | Storage key (no need to prefix manually) |
+| `pluginId` | `string` | Must equal `api.pluginId` |
+| `key` | `string` | Storage key |
 
-**Returns:** `any | null`
+**Returns:** `any | null`. Returns `null` for another plugin's ID.
 
 ### `storage.setForPlugin(pluginId, key, value)`
 
-Store a value scoped to a specific plugin.
-
 ```javascript
 api.storage.setForPlugin(meta.id, 'theme', 'dark');
-// Actually writes to localStorage key: "plugin:my-plugin:theme"
 ```
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `pluginId` | `string` | Plugin ID to scope to |
-| `key` | `string` | Storage key (no need to prefix manually) |
+| `pluginId` | `string` | Must equal `api.pluginId` |
+| `key` | `string` | Storage key |
 | `value` | `any` | Value to store |
 
+**Returns:** `boolean`. Returns `false` for another plugin's ID.
+
 <Info>
-  `setForPlugin()` emits a `storage:change` event with the `pluginId` field set, so listeners can identify which plugin changed.
+  `setForPlugin()` and `set()` emit a `storage:change` event with the `pluginId` field set.
 </Info>
 
 ## Best Practices

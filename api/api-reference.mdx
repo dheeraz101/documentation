@@ -1,88 +1,129 @@
 ---
 title: Plugin API Reference
-description: API surface for plugin authors (v4)
+description: "A map of the legacy v5 sandbox API, with links to the detailed pages"
 ---
 
-# Plugin API Reference v4
+## Overview
 
-## Basic fields
+Legacy plugins receive one scoped sandbox object in `setup(api)`. Every listener, timer, style, hook, and UI element registered through it is tracked and disposed when the plugin unloads.
 
-```js
-api.version
-api.pluginId
-api.meta
-api.permissions
-api.container
+```javascript
+export const meta = { id: 'my-plugin', name: 'My Plugin', version: '1.0.0' };
+
+export function setup(api) {
+  const container = api.container;
+  container.textContent = 'Hello';
+}
+```
+
+For the full contract see [Legacy Plugin API](/sdk/legacy-plugin-api). For the sandboxed v6 contract see [Isolated Plugins](/sdk/isolated-plugins).
+
+## Identity and environment
+
+```javascript
+api.version;        // '5.0.0'
+api.pluginId;       // 'my-plugin'
+api.meta;           // registry definition
+api.container;      // this plugin's managed window (lazily created)
+api.boardEl;        // the board canvas
+api.core;           // core controller
+api.isSafeMode;     // boolean
 ```
 
 ## Storage
 
-Namespaced per plugin:
-
-```js
-api.storage.get('key', fallback)
-api.storage.set('key', value)
-api.storage.remove('key')
-api.storage.list()
-api.storage.clearPluginData()
+```javascript
+api.storage.set('key', value);
+api.storage.get('key');
+api.storage.remove('key');
+api.storage.list();   // keys in this plugin's namespace
+api.storage.clear();  // clears this plugin's namespace only
+await api.storage.db.set('blob', value);
 ```
 
-Plugins cannot clear the whole board storage.
+Keys are namespaced per plugin. Cross-plugin access through `getForPlugin`/`setForPlugin` is denied.
 
 ## Events
 
-```js
-const off = api.bus.on('event:name', payload => {})
-api.bus.emit('event:name', { hello: true })
-api.bus.once('event:name', payload => {})
-off()
+```javascript
+const off = api.bus.on('board:ready', (data) => {});
+api.bus.once('storage:change', (data) => {});
+api.bus.emit('my-plugin:event', { value: 1 });
+off();
 ```
 
-Listeners are tracked by owner and removed when the plugin unloads.
+## Timers and CSS
 
-## CSS
+```javascript
+api.setInterval(fn, 1000);
+api.setTimeout(fn, 500);
+api.requestAnimationFrame(fn);
 
-```js
-api.injectCSS(`
-  .my-plugin-title { font-weight: 700; }
-`)
+api.injectCSS(`.widget { padding: 16px; }`);
+api.injectCSS(`body { background: #000; }`, { global: true });
+api.removeCSS();
 ```
 
-CSS is scoped by default. Global CSS requires `globalCSS` permission:
+## Services and hooks
 
-```js
-api.injectCSS(':root { --board-bg: black; }', { global: true })
+```javascript
+api.services.register('audio-engine', instance);
+api.services.get('audio-engine');
+
+api.registerHook('before-save', handler);
+api.useHook('before-save', payload);
 ```
 
-## Cleanup
+## UI
 
-Preferred:
-
-```js
-export function setup(api) {
-  const off = api.bus.on('x', () => {});
-  api.onCleanup(off);
-
-  return () => {
-    off();
-  };
-}
+```javascript
+api.notify('Saved', 'success');
+const modal = api.showModal({ title: 'Confirm', content: '...' });
+api.registerToolbarButton({ id: 'save', label: 'Save', onClick: save });
+api.registerSidebarItem({ id: 'panel', icon: '📌', onClick: open });
+api.registerContextMenuItem('Open panel', open);
+api.registerShortcut('ctrl+s', save);
+api.registerUI('header-actions', element, 'my-button');
 ```
 
-## Timers
+## Windows
 
-Use API timers so core can clean them up:
-
-```js
-const id = api.setInterval(() => {}, 1000);
-api.clearInterval(id);
+```javascript
+api.window.bringToFront();
+api.window.setPosition(100, 80);
+api.window.setSize(320, 240);
+api.window.getBounds();
 ```
 
-## Clipboard and network
+## Plugin management
 
-Requires permissions:
-
-```js
-await api.copyText('hello');
-const res = await api.fetch('https://example.com/data.json');
+```javascript
+api.registry.getAll();
+await api.togglePlugin('clock-widget');
+await api.installPlugin('id', 'https://example.com/plugin.js', 'Name');
+await api.reloadPlugin('clock-widget');
+api.exportWorkspace();
+await api.importWorkspace(bundle);
 ```
+
+<Warning>
+  `api.unloadPlugin(id)` currently removes the plugin from the registry (it is an alias of `deletePlugin`). Use `togglePlugin` to disable temporarily.
+</Warning>
+
+## Detailed pages
+
+- [Canvas & Containers](/api/board)
+- [Event Bus](/api/bus)
+- [Events](/api/events)
+- [Storage](/api/storage)
+- [Services](/api/services)
+- [Registry](/api/registry)
+- [CSS](/api/css)
+- [UI](/api/ui)
+- [Timers](/api/timers)
+- [Permissions](/api/permissions)
+- [Isolated Runtime](/api/isolated-runtime)
+
+## Trust boundary
+
+Legacy plugins run in the board's JavaScript realm. Permission metadata is informational; it is not a security boundary. API v6 plugins opt into the isolated runtime, which enforces capability grants through the RPC bridge.

@@ -23,7 +23,7 @@ Press **Escape** to close it.
 - **Delete** — permanently remove a plugin
 - **System Protected** — the Plugin Manager cannot be paused or deleted
 
-### Community Store Tab
+### Discovery Tab
 
 - Browse community plugins from GitHub
 - One-click install
@@ -80,8 +80,15 @@ The Plugin Manager has built-in recovery:
 - **First boot:** auto-installs from its default GitHub URL
 - **Deleted:** re-installed on next page load
 - **Disabled:** re-enabled on next page load
+- **Remote unavailable:** the core loads the bundled fallback at `Another/plugins/plugin-manager.js`
 
-This ensures the Plugin Manager is always available.
+After changing `Empty_Plugins/plugin-manager.js`, sync the fallback copy:
+
+```bash
+npm run sync:manager
+```
+
+`npm run check` fails if the bundled copy is out of date.
 
 ## Metadata
 
@@ -89,8 +96,8 @@ This ensures the Plugin Manager is always available.
 export const meta = {
   id: 'plugin-manager',
   name: 'Plugin Manager',
-  version: '3.4.6',
-  compat: '>=3.3.0'
+  version: '5.9.5-v4',
+  compat: '>=4.0.0'
 };
 ```
 

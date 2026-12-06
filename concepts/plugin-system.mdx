@@ -30,7 +30,7 @@ export function teardown() {
     Core reads the plugin registry from localStorage.
   </Step>
   <Step title="Plugin Manager Check">
-    If the Plugin Manager is missing or disabled, it's auto-installed/enabled from its default GitHub URL.
+    If the Plugin Manager is missing or disabled, it's auto-installed/enabled from its default GitHub URL. If that URL cannot be fetched, the core loads the bundled fallback at `plugins/plugin-manager.js`.
   </Step>
   <Step title="Deduplication">
     Duplicate plugin IDs are removed from the registry.
@@ -48,7 +48,7 @@ export function teardown() {
     Core creates a per-plugin API wrapper and runs `setup()` with a timeout. Permission metadata is currently descriptive for most browser capabilities; it is not a same-page security boundary.
   </Step>
   <Step title="Setup">
-    `plugin.setup(api)` is called with a 5-second timeout.
+    `plugin.setup(api)` is called with a 6-second timeout.
   </Step>
   <Step title="Event">
     `plugin:loaded` event is emitted. After all plugins load, `board:allPluginsLoaded` fires.
@@ -114,13 +114,13 @@ let currentApi = null;
 
 export function setup(api) {
   currentApi = api;
-  interval = setInterval(() => console.log('tick'), 1000);
-  api.injectCSS(meta.id, `.my-plugin { color: red; }`);
+  interval = api.setInterval(() => console.log('tick'), 1000);
+  api.injectCSS(`.my-plugin { color: red; }`);
 }
 
 export function teardown() {
   clearInterval(interval);
-  currentApi?.removeCSS(meta.id);
+  currentApi?.removeCSS();
 }
 ```
 
@@ -128,10 +128,10 @@ export function teardown() {
 
 The Plugin Manager is itself a plugin. It provides:
 
-- **Installed Plugins** tab — view, toggle, delete installed plugins
-- **Community Store** tab — browse and install from GitHub
-- **Manual Install** — paste any URL to install a plugin
-- **Docs link** — links to the official documentation
+- **Installed Plugins** tab - view, toggle, delete installed plugins
+- **Discovery** tab - browse and install from the signed catalog
+- **Manual Install** - paste any URL to install a plugin
+- **Docs link** - links to the official documentation
 
 Access it by **right-clicking** anywhere on the board.
 
@@ -166,4 +166,4 @@ The Plugin Manager gets elevated permissions to manage other plugins. See [Permi
 
 ### Setup Timeout
 
-Each plugin has a **5-second timeout** for its `setup()` function. If it exceeds this, the plugin is considered failed and an error notification is shown.
+Each plugin has a **6-second timeout** for its `setup()` function. If it exceeds this, the plugin is considered failed and an error notification is shown.

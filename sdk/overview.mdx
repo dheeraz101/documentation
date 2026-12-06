@@ -1,0 +1,76 @@
+---
+title: SDK Overview
+description: "The Blank Board plugin SDK: legacy v5 modules, isolated v6 releases, and the tools that validate them"
+---
+
+## What the SDK covers
+
+The SDK describes how to build, validate, sign, and publish Blank Board plugins. There are two plugin tracks, and they have different contracts:
+
+| Track | Execution | Contract | Status |
+|---|---|---|---|
+| **Legacy v4/v5** | Same-page ES module | `meta` + `setup(api)` | Supported, page-trusted |
+| **Isolated v6** | Sandboxed iframe, opaque origin | `meta` + `setup(api)` over an async bridge | Opt-in, recommended for new plugins |
+
+Legacy plugins get full DOM access and a rich API. Isolated plugins get a small, capability-mediated API but cannot read the board DOM, board storage, or the network directly.
+
+<Info>
+  Isolation is a boundary, not a publisher signature. A SHA-256 digest proves the artifact bytes match the manifest; it does not prove who wrote them or that the code is safe.
+</Info>
+
+## Repository layout
+
+```
+SDK/
+├── blankboard-plugin.d.ts          # v6 TypeScript contract
+├── plugin.schema.json              # Manifest JSON Schema
+├── validate-plugin.mjs             # Manifest + artifact checker
+├── serve-local.mjs                 # Loopback preview server
+├── generate-catalog-key.mjs        # RSA-PSS keypair generator
+├── catalog-key-info.mjs            # keyId + SPKI for pinning
+├── sign-catalog.mjs                # Sign exact plugins.json bytes
+├── verify-catalog.mjs              # Verify a catalog signature
+├── templates/
+│   ├── isolated-hello.js
+│   ├── isolated-hello.manifest.json
+│   ├── capability-probe.js
+│   └── capability-probe.manifest.json
+└── releases/
+    └── capability-probe/1.0.0/
+```
+
+## Quick start
+
+```bash
+# Serve the board locally
+npm run serve
+
+# Validate an isolated release
+npm run validate:plugin -- SDK/templates/isolated-hello.manifest.json SDK/templates/isolated-hello.js
+
+# Verify a signed catalog
+npm run verify:catalog -- Empty_Plugins/plugins.json Empty_Plugins/plugins.signature.json public.pem
+```
+
+## Pages
+
+<CardGroup cols={2}>
+  <Card title="Legacy plugin API" icon="code" href="/sdk/legacy-plugin-api">
+    The full same-page sandbox API
+  </Card>
+  <Card title="Isolated plugins" icon="shield" href="/sdk/isolated-plugins">
+    The v6 iframe contract and capabilities
+  </Card>
+  <Card title="Manifest reference" icon="file-code" href="/sdk/manifest">
+    Catalog and release manifest fields
+  </Card>
+  <Card title="SDK tools" icon="wrench" href="/sdk/tools">
+    Validate, serve, sign, and verify
+  </Card>
+  <Card title="Catalog signing" icon="key" href="/sdk/catalog-signing">
+    Trust root, key pinning, and rotation
+  </Card>
+  <Card title="Migrating to v6" icon="arrow-right" href="/sdk/migration">
+    Move a plugin into the isolated runtime
+  </Card>
+</CardGroup>

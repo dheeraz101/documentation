@@ -33,7 +33,7 @@ Make Blank Board an inviting, playful, highly customizable canvas that users can
 - [x] Define v6 release fields for API compatibility, requested capabilities, release ID, and artifact digest; immutable publishing convention documented.
 - [x] Verify artifact digests before execution and reject v6 release-ID reuse with changed URL, version, metadata, or digest.
 - [x] Add catalog-signing/verification tools and fail-closed install/update behavior when catalog signatures are absent or untrusted.
-- [ ] Enroll a maintainer public key in core and publish the signed catalog/sidecar; define key rotation and compromise recovery.
+- [x] Enroll a maintainer public key in core and publish the signed catalog/sidecar; define key rotation and compromise recovery.
 - [x] Stage background-fetched code separately so a refresh check cannot replace the code that executes on next boot.
 - [x] Route confirmed Plugin Manager updates and explicit reloads through the fresh-fetch path rather than a known-stale executable cache.
 - [x] Show installed-to-proposed version, execution mode, and requested capabilities before update; existing grants are intersected, not expanded.
@@ -87,9 +87,11 @@ Make Blank Board an inviting, playful, highly customizable canvas that users can
 - [x] Escape registry-derived metadata in Rollback Manager HTML and restrict remote plugin icon loading to HTTPS.
 - [x] Publish the platform RFC and add it to docs navigation.
 - [ ] Keep docs aligned with the shipped API using generated references or a checked contract inventory.
+- [x] Enforce a Content-Security-Policy and baseline security headers, shared by production and the local preview server.
+- [x] Add a catalog-signature guard, bundled-manager sync check, and browser smoke test.
 - [ ] Add focused automated checks for manifest/registry consistency, API examples, bundle schema/migrations, and plugin lifecycle regressions.
 - [ ] Establish release checklist, vulnerability intake, dependency review, incident response, and supported browser policy.
-- [ ] Remove “indestructible”, “fully secure”, and similar absolute claims unless narrowly substantiated.
+- [x] Remove “indestructible”, “fully secure”, and similar absolute claims unless narrowly substantiated.
 
 **Exit:** each release has a documented compatibility/security review and public notes for behavior changes and known limitations.
 

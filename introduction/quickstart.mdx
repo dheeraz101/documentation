@@ -22,13 +22,13 @@ description: "Get Blank Board running in 2 minutes"
     **Right-click** anywhere on the board to open the Plugin Manager.
   </Step>
   <Step title="Browse plugins">
-    Switch to the **Community Store** tab to browse and install plugins.
+    Switch to the **Discovery** tab to browse and install plugins.
   </Step>
 </Steps>
 
 ## Your First Plugin
 
-Create a file at `plugins/hello-world/plugin.js`:
+Create a file at `Plugins/hello-world.js`:
 
 ```javascript
 export const meta = {
@@ -39,11 +39,7 @@ export const meta = {
 
 export function setup(api) {
   const box = document.createElement('div');
-  box.className = 'plugin-box';
   box.style.cssText = `
-    left: 100px;
-    top: 100px;
-    width: 300px;
     padding: 24px;
     background: #1a1a2e;
     color: #eee;
@@ -51,8 +47,8 @@ export function setup(api) {
   `;
   box.innerHTML = '<h3>Hello, World! 👋</h3><p>My first Blank Board plugin.</p>';
 
-  api.boardEl.appendChild(box);
-  api.makeDraggable(box);
+  // The core provides the window, dragging, resizing, and cleanup.
+  api.container.appendChild(box);
 }
 ```
 

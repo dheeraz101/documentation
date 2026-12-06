@@ -1,0 +1,132 @@
+---
+title: Migrating to API v6
+description: "Move a legacy plugin into the isolated runtime without losing behavior"
+---
+
+## Before you migrate
+
+Isolated plugins are a good fit when the plugin:
+
+- renders its own UI inside one window,
+- needs storage, network, clipboard, board resize, or plugin messages,
+- does not need the registry, services, hooks, UI slots, or direct board DOM access.
+
+Stay on the legacy track if the plugin is a system tool (Plugin Manager, Layout Engine, Logger, Rollback Manager), a theme, or anything that must control other plugins or the board itself.
+
+## API mapping
+
+| Legacy | v6 |
+|---|---|
+| `api.container` | `api.container` (iframe root) |
+| `api.storage.get/set/remove` (sync) | `await api.storage.get/set/remove` (async) |
+| `api.storage.db` | Not available; request `storage` and use key-value |
+| `localStorage` | Not available; use `api.storage` |
+| `fetch` | `await api.fetch(url, options)` with `network` |
+| `navigator.clipboard` | `await api.copyText(text)` with `clipboard` |
+| `api.bus.on('board:resize')` | Same, with `events` |
+| `api.bus.emit('x', data)` | `api.bus.emit('plugin:message', { topic, data })` with `messaging` |
+| `api.services` | Not available in v6 |
+| `api.registerHook` | Not available in v6 |
+| `api.registry` / plugin management | Not available in v6 |
+| `api.registerUI` / toolbar / sidebar | Not available in v6 |
+| `api.injectCSS(css, { global })` | `api.injectCSS(css)` inside the iframe |
+| `document.body` | `api.container` only |
+| `api.setInterval` etc. | Same, cleaned up on dispose |
+
+## Step by step
+
+### 1. Make the module self-contained
+
+Remove every `import` and dynamic `import()`. Inline helpers or copy code you own. The validator rejects imports.
+
+### 2. Replace host DOM access
+
+Everything must render inside `api.container`. The iframe has its own document; `document.body` exists there but should not be used to escape the plugin root.
+
+### 3. Make storage async
+
+```javascript
+// Legacy
+const value = api.storage.get('key') || 'default';
+
+// v6
+const value = await api.storage.get('key') ?? 'default';
+```
+
+### 4. Request only the capabilities you use
+
+```json
+"permissions": ["ui", "storage"]
+```
+
+`ui` is implicit plugin content. Add `network`, `clipboard`, `events`, or `messaging` only when needed. Users can deny or revoke each grant.
+
+### 5. Handle denial
+
+Bridge calls reject when a capability is missing:
+
+```javascript
+try {
+  await api.fetch('https://api.example.com/data');
+} catch (error) {
+  api.notify('Network access was not granted', 'warning');
+}
+```
+
+### 6. Publish a versioned artifact
+
+```
+releases/my-plugin/1.0.0/my-plugin.js
+```
+
+Rules:
+
+- The URL path must contain the version.
+- Never overwrite a published artifact.
+- Compute `integrity` from the exact bytes.
+- Use a new `releaseId` for every change.
+
+### 7. Validate
+
+```bash
+npm run validate:plugin -- manifest.json releases/my-plugin/1.0.0/my-plugin.js
+```
+
+### 8. Test in the sandbox
+
+```bash
+npm run serve
+```
+
+Install the release manually (or through a signed catalog), grant capabilities, check the console, and unload it to confirm cleanup.
+
+### 9. Add the catalog entry
+
+```json
+{
+  "id": "my-plugin",
+  "name": "My Plugin",
+  "version": "1.0.0",
+  "url": "https://raw.githubusercontent.com/you/repo/main/releases/my-plugin/1.0.0/my-plugin.js",
+  "executionMode": "isolated",
+  "apiVersion": 6,
+  "releaseId": "my-plugin@1.0.0",
+  "integrity": "sha256-…",
+  "permissions": ["ui", "storage"],
+  "compat": ">=5.0.0"
+}
+```
+
+Then re-sign the catalog.
+
+## Migration checklist
+
+- [ ] No imports
+- [ ] UI only inside `api.container`
+- [ ] Storage calls awaited
+- [ ] Minimal capabilities requested
+- [ ] Denial paths handled
+- [ ] Versioned URL and unique `releaseId`
+- [ ] Digest validated
+- [ ] Loaded, used, and unloaded in the sandbox
+- [ ] Catalog re-signed

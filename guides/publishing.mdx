@@ -87,7 +87,7 @@ let currentApi = null;
 export function setup(api) {
   currentApi = api;
 
-  api.injectCSS(meta.id, `
+  api.injectCSS(`
     .ypw-container {
       background: #1a1a2e;
       color: #eee;
@@ -123,7 +123,7 @@ export function setup(api) {
 }
 
 export function teardown() {
-  currentApi?.removeCSS(meta.id);
+  currentApi?.removeCSS();
 }
 ```
 

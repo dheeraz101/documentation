@@ -1,0 +1,100 @@
+---
+title: Deployment & Security Headers
+description: "How Blank Board is served on Netlify, which headers are enforced, and how to verify a release"
+---
+
+## Topology
+
+| Folder | Role | Repository |
+|---|---|---|
+| `Another/` | The deployable board shell (`index.html`, `core/`, `plugins/` fallback) | `dheeraz101/Empty` |
+| `Empty_Plugins/` | System plugins, community catalog, signature sidecar | `dheeraz101/Empty_Plugins` |
+| `Plugins/` | Community plugin sources | `dheeraz101/Plugins` |
+| `Documentations/` | This Mintlify site | `dheeraz101/documentation` |
+| `SDK/`, `tests/`, `package.json` | Local tooling (not deployed) | workspace only |
+
+## Netlify configuration
+
+`Another/netlify.toml` publishes the repository root:
+
+```toml
+[build]
+  publish = "."
+```
+
+All HTTP headers live in `Another/_headers`, which is the single source of truth for both Netlify and the local preview server.
+
+## Enforced headers
+
+| Header | Value | Purpose |
+|---|---|---|
+| `Content-Security-Policy` | see below | Restrict script, style, media, and network sources |
+| `X-Content-Type-Options` | `nosniff` | Prevent MIME sniffing |
+| `Referrer-Policy` | `no-referrer` | Do not leak board URLs to plugin hosts |
+| `Permissions-Policy` | `geolocation=(), microphone=(), camera=()` | Disable sensitive browser features |
+| `Cross-Origin-Opener-Policy` | `same-origin` | Isolate the browsing context group |
+
+### Content Security Policy
+
+```
+default-src 'self';
+script-src 'self' 'unsafe-inline' blob:;
+style-src 'self' 'unsafe-inline';
+img-src 'self' data: blob: https:;
+media-src 'self' data: blob: https:;
+font-src 'self' data:;
+connect-src 'self' blob: data: https:;
+frame-src 'self';
+worker-src 'self' blob:;
+object-src 'none';
+base-uri 'self';
+form-action 'self'
+```
+
+Why each exception exists:
+
+- **`script-src blob:`** - cross-origin plugins are fetched and imported through blob URLs.
+- **`script-src 'unsafe-inline'`** - the v6 isolated runtime injects an inline bootstrap and module script into its `srcdoc` iframe, and `srcdoc` documents inherit the parent policy. The iframe also carries its own strict CSP and an opaque origin. Removing this requires moving the frame document to a separately served file.
+- **`style-src 'unsafe-inline'`** - plugins inject `<style>` elements and inline style attributes.
+- **`img-src`/`media-src https:`** - plugin icons, artwork, streams, and video; `data:`/`blob:` cover canvas and generated media.
+- **`connect-src https:`** - legacy plugins may call arbitrary HTTPS APIs; plaintext HTTP is not allowed.
+- **`frame-src 'self'`** - the isolated plugin iframe.
+
+<Warning>
+  The CSP is defense in depth, not a sandbox. Legacy v4/v5 plugins run in the page realm with full DOM access. The v6 iframe boundary is described in [Isolated Plugin Runtime](/api/isolated-runtime).
+</Warning>
+
+## Local parity
+
+`SDK/serve-local.mjs` parses `Another/_headers` and applies the same policy to local responses, so a CSP regression is visible during development:
+
+```bash
+npm run serve
+```
+
+If you edit `_headers`, restart the server.
+
+## Cache policy
+
+`/core/*` and `/index.html` are served with `public, max-age=0, must-revalidate`. Plugin code is cached separately in IndexedDB by the runtime.
+
+## Release checklist
+
+1. `npm run check` - docs links, catalog structure, catalog signature, manager fallback sync, headers, SDK JSON.
+2. `npm run serve` and open <http://127.0.0.1:4173/tests/smoke.html> - browser smoke test must PASS.
+3. Load the board with an isolated plugin and confirm there are no CSP errors.
+4. Run Lighthouse on the board; the shell currently scores 100 for accessibility, best practices, and SEO.
+5. If `Empty_Plugins/plugins.json` changed, re-sign it:
+
+   ```bash
+   npm run sign:catalog -- Empty_Plugins/plugins.json <private.pem> <key-id> Empty_Plugins/plugins.signature.json
+   ```
+
+6. Commit and push each repository separately.
+
+## Known limitations
+
+- `'unsafe-inline'` in `script-src` weakens XSS protection for the board document.
+- Legacy plugins are trusted page code.
+- The catalog signature authenticates the catalog, not individual plugin authors.
+- No report-only rollout or violation reporting endpoint is configured; violations appear in the browser console.

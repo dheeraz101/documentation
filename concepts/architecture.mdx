@@ -1,20 +1,21 @@
 ---
 title: Architecture & Micro-Kernel v5.0
-description: "How the Blank Board indestructible micro-kernel works"
+description: "How the Blank Board micro-kernel works"
 ---
 
 ## Overview
 
-Blank Board is designed around an **indestructible micro-kernel** architecture. The host application (`index.html` + `core/`) is a lightweight, ultra-stable container deployed to Netlify. All tools, widgets, themes, and even the Plugin Manager itself are loaded dynamically from GitHub as raw ES modules.
+Blank Board is designed around a **resilient micro-kernel** architecture. The host application (`index.html` + `core/`) is a lightweight, ultra-stable container deployed to Netlify. All tools, widgets, themes, and even the Plugin Manager itself are loaded dynamically from GitHub as raw ES modules.
 
 ```mermaid
 graph TD
     A["index.html (Netlify Shell)"] --> B["core/core.js (Micro-Kernel v5)"]
     B --> C["core/api.js (Scoped Sandboxes)"]
     B --> D["core/eventBus.js (Event Broker)"]
-    B --> E["core/serviceRegistry.js (Inter-Plugin RPC)"]
+    B --> E["Service Registry (in core.js)"]
     B --> F["Offline Code Cache (IndexedDB)"]
     B --> G["Safe Mode & Crash Recovery"]
+    B --> J["core/isolatedRuntime.js (v6 sandbox)"]
     
     B --> H["System Plugins (Empty_Plugins)"]
     H --> H1["Plugin Manager"]
@@ -118,10 +119,15 @@ sequenceDiagram
 Empty/
 ├── Another/                    # Host Application (Netlify)
 │   ├── index.html              # Static HTML shell & CSS tokens
+│   ├── _headers                # CSP and security headers
+│   ├── netlify.toml            # Publish configuration
+│   ├── plugins/
+│   │   └── plugin-manager.js   # Bundled Plugin Manager fallback
 │   └── core/
 │       ├── core.js             # Micro-kernel v5 bootstrapper
 │       ├── api.js              # Scoped sandbox factory & UI systems
-│       └── eventBus.js         # Pub/sub event broker
+│       ├── eventBus.js         # Pub/sub event broker
+│       └── isolatedRuntime.js  # v6 opaque-origin iframe bridge
 ├── Empty_Plugins/              # System Plugins (GitHub)
 │   ├── plugin-manager.js       # Community Store & Workspace Manager
 │   ├── rollback-manager.js     # Version Snapshot & Rollback Engine
@@ -131,5 +137,7 @@ Empty/
 │   ├── music-player.js         # Audio player & playlist
 │   ├── layout.js               # Column docking & grid engine
 │   └── ... (27+ widgets)
+├── SDK/                        # Plugin SDK, validator, signing tools
+├── tests/                      # Static checks and browser smoke test
 └── Documentations/             # Mintlify Documentation Site
 ```

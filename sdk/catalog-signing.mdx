@@ -1,0 +1,88 @@
+---
+title: Catalog Signing
+description: "How the community catalog trust root works, how to pin a key, and how to rotate it"
+---
+
+## Trust model
+
+Two different checks protect plugin installation:
+
+| Check | Proves |
+|---|---|
+| Artifact digest (`integrity`) | The downloaded bytes match the manifest |
+| Catalog signature | The catalog bytes were signed by a pinned maintainer key |
+
+Neither check proves that a plugin is safe or that its author is who they claim to be. They prevent silent byte swaps and unauthorized catalog edits.
+
+## Fail-closed behavior
+
+The core keeps a reviewed map of trusted catalog keys:
+
+```javascript
+const TRUSTED_PLUGIN_CATALOG_KEYS = Object.freeze({
+  // '<keyId>': '<SPKI DER, Base64>'
+});
+```
+
+When the map is empty, or the signature is missing or invalid:
+
+- community installs are blocked,
+- catalog updates are blocked,
+- curated workspace bundles are blocked,
+- the catalog remains browseable,
+- manual URL installation remains available as an explicitly high-trust path.
+
+The Plugin Manager fetches `plugins.signature.json` next to `plugins.json` and asks the core to verify the exact catalog bytes.
+
+## Repository status
+
+Key `8ba457335df40725` is pinned in `Another/core/core.js` and `Empty_Plugins/plugins.signature.json` is published beside the catalog. The matching private key is stored outside the repository in protected storage.
+
+<Warning>
+  Anyone with the private key can publish a trusted catalog. Never commit it, and rotate it immediately if it is exposed.
+</Warning>
+
+## One-time key setup
+
+Do this offline, on a trusted machine:
+
+```bash
+node SDK/generate-catalog-key.mjs private.pem public.pem
+node SDK/catalog-key-info.mjs public.pem
+```
+
+1. Store `private.pem` in protected signing storage, never in the repository.
+2. Add the `keyId` and `spkiBase64` to `TRUSTED_PLUGIN_CATALOG_KEYS` in `Another/core/core.js` through a reviewed change.
+3. Publish the public key somewhere reviewers can fetch it independently.
+
+## Signing a catalog change
+
+Every edit to `plugins.json` invalidates the previous signature:
+
+```bash
+node SDK/sign-catalog.mjs Empty_Plugins/plugins.json private.pem <key-id> Empty_Plugins/plugins.signature.json
+node SDK/verify-catalog.mjs Empty_Plugins/plugins.json Empty_Plugins/plugins.signature.json public.pem
+```
+
+Commit `plugins.json` and `plugins.signature.json` together.
+
+## Rotation
+
+1. Generate a new keypair offline and derive its `keyId`.
+2. Add the new public key to `TRUSTED_PLUGIN_CATALOG_KEYS` while keeping the old key.
+3. Sign the catalog with the new key and publish it.
+4. After clients have updated, remove the old key in a later release.
+
+## Compromise recovery
+
+1. Treat both the private key and any catalog signed with it as untrusted.
+2. Remove the compromised key from the core map in a reviewed emergency release.
+3. Generate a new key and re-sign the catalog.
+4. Review every catalog change made since the last known-good signature.
+5. Tell users to clear the Plugin Manager community cache and re-check installed plugins.
+
+## What the signature does not cover
+
+- Individual plugin artifacts: those are covered by their own SHA-256 `integrity`.
+- Legacy plugins: they run with page-level access and have no isolation boundary.
+- Publisher identity: there is no per-author signature or transparency log yet.

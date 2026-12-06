@@ -100,7 +100,8 @@
               "guides/workspace-bundles",
               "guides/publishing",
               "guides/plugin-api-migration",
-              "guides/curated-workspaces"
+              "guides/curated-workspaces",
+              "guides/deployment"
             ]
           },
           {
@@ -109,6 +110,23 @@
               "guides/building-a-game",
               "guides/building-media-apps",
               "guides/custom-themes"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "SDK",
+        "groups": [
+          {
+            "group": "Plugin SDK",
+            "pages": [
+              "sdk/overview",
+              "sdk/legacy-plugin-api",
+              "sdk/isolated-plugins",
+              "sdk/manifest",
+              "sdk/tools",
+              "sdk/catalog-signing",
+              "sdk/migration"
             ]
           }
         ]

@@ -28,7 +28,7 @@ All elevated grants are stored per plugin, checked on every RPC, and revocable f
 
 An isolated manifest pins a SHA-256 SRI digest and an immutable `releaseId`. The runtime downloads at most 2 MB, verifies the exact bytes with Web Crypto, then caches by plugin ID and digest. An update uses a new release ID/digest; existing grants are intersected with the new request set and never silently expanded. Rollback retains the previous registry definition and its separately keyed artifact cache.
 
-A matching digest proves that bytes match the manifest. It does **not** prove who published the manifest, authenticate a publisher, or establish that code is safe. The current community catalog is not signed. Publisher signatures and transparency are future work and must not be implied by the digest badge.
+A matching digest proves that bytes match the manifest. It does **not** prove who published the manifest, authenticate a publisher, or establish that code is safe. The community catalog is signed with a pinned maintainer key, which authenticates the catalog publisher, not each plugin author. Publisher identity and transparency are still future work and must not be implied by the digest badge.
 
 ## Legacy compatibility
 
